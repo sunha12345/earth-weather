@@ -269,7 +269,7 @@
       { name: "미국 알래스카 앵커리지", lat: 61.2181, lng: -149.9003, continent: "북아메리카", type: "cold", info: "아한대 기후: 알래스카 남부 해안에 위치해 내륙에 비해서는 겨울이 덜 춥지만 눈이 엄청나게 많이 오며, 여름에는 백야 현상이 일어납니다." },
       { name: "쿠바 아바나", lat: 23.1136, lng: -82.3666, continent: "북아메리카", type: "tropical", info: "열대 사바나 기후: 연중 무역풍의 영향으로 온화하고 따뜻한 열대 기후를 유지하며, 여름과 가을철에는 카리브해 허리케인의 경로가 되기도 합니다." },
       { name: "미국 마이애미", lat: 25.7617, lng: -80.1918, continent: "북아메리카", type: "tropical", info: "열대 몬순 기후: 연중 내내 여름처럼 따뜻하며 해변 활동이 가능합니다. 여름철에는 뇌우가 자주 치고 매우 다습하며, 간혹 강력한 허리케인의 직접적인 통로가 됩니다." },
-      { name: "캐나다 토론토", lat: 43.6532, lng: -79.3832, continent: "북아메리카", type: "cold", info: "습윤 대륙성 기후: 온타리오 호수 연안에 위치해 캐나다 내륙 기후 중에는 다소 부드럽지만, 겨울은 여전히 춥고 많은 눈이 오며 여름에는 꽤 덥고 화창한 날씨를 보입니다." },
+      { name: "캐나다 토론토", lat: 43.6532, lng: -79.3832, continent: "북아메리카", type: "cold", info: "습윤 대륙성 기후: 온타리오 호수 연안에 위치해 캐나다 내륙 기후 중에는 다소 부드럽지만, 겨울은 여전히 춥고 많은 눈이 오며 여름에는 꽤 덥고 화창한 날씨를 보입니까." },
       { name: "미국 하와이 호놀룰루", lat: 21.3069, lng: -157.8583, continent: "북아메리카 (태평양)", type: "tropical", info: "열대 사바나 기후: 일년 내내 선선한 무역풍이 불어 매우 쾌적한 아열대 기온을 유지합니다. 겨울철에 강수량이 약간 증가하지만 전반적으로 화창한 지상낙원 날씨입니다." },
       { name: "미국 로스앤젤레스", lat: 34.0522, lng: -118.2437, continent: "북아메리카", type: "temperate", info: "지중해성 기후: 여름철에는 선선한 태평양 해양 기단의 영향으로 비가 전혀 오지 않고 쾌적하며, 온화한 겨울철에 약간의 온대성 강수가 몰아서 내립니다." },
       { name: "미국 시카고", lat: 41.8781, lng: -87.6298, continent: "북아메리카", type: "cold", info: "습윤 대륙성 기후: 오대호 중 미시간 호수의 거센 바람 때문에 '바람부는 도시'라 불리며, 대륙성 특징이 뚜렷해 한겨울 추위와 강설량이 혹독합니다." },
@@ -420,12 +420,12 @@
 
     // 기후별 보색 대비 색상 매핑 상수 정의
     const CLIMATE_COLORS = {
-      tropical:  new THREE.Color(0xff4a5a), // 열대: 🔴 붉은색
-      dry:       new THREE.Color(0xff00ff), // 건조: 🟣 네온 마젠타
+      tropical:  new THREE.Color(0xff4a5a), // 열대: 🔴 붉은색 (일반 우림 위 우수한 대비)
+      dry:       new THREE.Color(0xff00ff), // 건조: 🟣 네온 마젠타 (사막 모래색 위 보색 대비 100%)
       temperate: new THREE.Color(0x2ecc71), // 온대: 🟢 연두색
       cold:      new THREE.Color(0x3498db), // 냉대: 🔵 하늘색
-      polar:     new THREE.Color(0xffea00), // 한대: 🟡 밝은 옐로우
-      highland:  new THREE.Color(0xe67e22)  // 고산: 🟠 오렌지 브라운
+      polar:     new THREE.Color(0xffea00), // 한대: 🟡 밝은 옐로우 (남극/그린란드 하얀 눈밭 위 극강 대비)
+      highland:  new THREE.Color(0xe67e22)  // 고산: 🟠 오렌지 브라운 (색상 중복 제거를 위한 고유색)
     };
 
     // 3. 텍스처 맵과 3D 구체 좌표의 원점 오프셋을 정렬하는 좌표 변환 공식
@@ -633,29 +633,54 @@
       }
     });
 
-    // 7. 레이캐스팅 핀 클릭 기능
+    // ==========================================
+    // 7. 모바일 터치 및 마우스 클릭 정밀 판정 시스템 (Pointer Events)
+    // ==========================================
     const raycaster = new THREE.Raycaster();
-    raycaster.params.Points.threshold = 1.0; 
+    // 손가락 터치 조작 시 터치 면적이 넓으므로 조준 범위를 기존 1.0에서 1.8로 약간 높여 편리하게 탭하도록 개선
+    raycaster.params.Points.threshold = 1.8; 
     const mouse = new THREE.Vector2();
     const ui = document.getElementById('ui-container');
 
-    window.addEventListener('click', (e) => {
-      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    // 터치/클릭 시작 상태 측정 변수
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let pointerStartTime = 0;
 
-      raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObject(pointsMesh);
+    // 포인터가 처음 눌렸을 때 좌표와 시간 저장
+    window.addEventListener('pointerdown', (e) => {
+      pointerStartX = e.clientX;
+      pointerStartY = e.clientY;
+      pointerStartTime = Date.now();
+    });
 
-      if (intersects.length > 0) {
-        const index = intersects[0].index;
-        const data = cities[index];
-        
-        document.getElementById('continent').innerText = data.continent;
-        document.getElementById('title').innerText = data.name;
-        document.getElementById('desc').innerText = data.info;
-        ui.style.display = 'block';
-      } else {
-        ui.style.display = 'none';
+    // 포인터가 떼어졌을 때 클릭 조건 검사
+    window.addEventListener('pointerup', (e) => {
+      const deltaX = e.clientX - pointerStartX;
+      const deltaY = e.clientY - pointerStartY;
+      const moveDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+      const clickDuration = Date.now() - pointerStartTime;
+
+      // 손가락이 지구본을 드래그하여 회전할 때(움직임이 클 때)는 점 클릭을 무시
+      // 움직임이 8px 미만이고, 탭을 유지한 시간이 300밀리초 미만인 짧은 탭만 정밀 선택으로 인정
+      if (moveDistance < 8 && clickDuration < 300) {
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObject(pointsMesh);
+
+        if (intersects.length > 0) {
+          const index = intersects[0].index;
+          const data = cities[index];
+          
+          document.getElementById('continent').innerText = data.continent;
+          document.getElementById('title').innerText = data.name;
+          document.getElementById('desc').innerText = data.info;
+          ui.style.display = 'block';
+        } else {
+          ui.style.display = 'none';
+        }
       }
     });
 
